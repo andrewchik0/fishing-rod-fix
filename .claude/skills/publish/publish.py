@@ -194,7 +194,7 @@ def cmd_upload_cf(a):
         "changelogType": "markdown",
         "displayName": a.display_name or os.path.basename(a.jar),
         "gameVersions": sorted(ids.values()),
-        "releaseType": "release",
+        "releaseType": a.release_type,
     }
     if a.incompatible_slug:
         metadata["relations"] = {"projects": [{"slug": a.incompatible_slug, "type": "incompatible"}]}
@@ -220,7 +220,7 @@ def cmd_upload_mr(a):
         "version_number": a.version_number,
         "changelog": read_text(a.changelog),
         "game_versions": mc,
-        "version_type": "release",
+        "version_type": a.release_type,
         "loaders": ["fabric"],
         "featured": False,
         "status": "listed",
@@ -279,11 +279,14 @@ def main():
     s = sub.add_parser("upload-cf")
     s.add_argument("--jar", required=True); s.add_argument("--changelog", required=True)
     s.add_argument("--display-name"); s.add_argument("--incompatible-slug")
+    s.add_argument("--release-type", choices=["release", "beta", "alpha"], default="release")
     s.add_argument("--send", action="store_true"); s.set_defaults(fn=cmd_upload_cf)
     s = sub.add_parser("upload-mr")
     s.add_argument("--jar", required=True); s.add_argument("--changelog", required=True)
     s.add_argument("--name", required=True); s.add_argument("--version-number", required=True)
-    s.add_argument("--incompatible-id"); s.add_argument("--send", action="store_true")
+    s.add_argument("--incompatible-id")
+    s.add_argument("--release-type", choices=["release", "beta", "alpha"], default="release")
+    s.add_argument("--send", action="store_true")
     s.set_defaults(fn=cmd_upload_mr)
     s = sub.add_parser("mr-project"); s.add_argument("action", choices=["get", "set"])
     s.add_argument("--out"); s.add_argument("--body"); s.add_argument("--summary")

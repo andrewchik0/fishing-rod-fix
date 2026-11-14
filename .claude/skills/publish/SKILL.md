@@ -46,8 +46,8 @@ in English, like the existing pages.
 | `published` | what is on Modrinth and CurseForge now (versions, files, game versions, dates) |
 | `jar-info JAR` | the jar's `fabric.mod.json`: mod version, Minecraft range, loader floor, `breaks` |
 | `game-versions "RANGE"` | a Minecraft range expanded to release versions + CurseForge ids |
-| `upload-cf --jar J --changelog F [--incompatible-slug S] [--send]` | one CurseForge file; game versions come from the jar's range, plus Fabric and Client |
-| `upload-mr --jar J --changelog F --name N --version-number V [--incompatible-id ID] [--send]` | one Modrinth version (fabric, release) |
+| `upload-cf --jar J --changelog F [--incompatible-slug S] [--release-type T] [--send]` | one CurseForge file; game versions come from the jar's range, plus Fabric and Client |
+| `upload-mr --jar J --changelog F --name N --version-number V [--incompatible-id ID] [--release-type T] [--send]` | one Modrinth version (fabric) |
 | `mr-project get [--out F]` / `mr-project set --body F [--summary S] [--send]` | Modrinth summary and page body |
 
 Project ids: CurseForge `1018847`, Modrinth `x9ISUf1U` (slug `fishing-rod-fix`).
@@ -56,7 +56,7 @@ Conventions already used on both platforms (keep them):
 
 - file = the jar as built: `fishingrodfix-<mc-label>-v<mod_version>.jar`, where `<mc-label>` is
   the branch's Minecraft version or range (`26.3`, `1.21-1.21.1`, `26.1-26.1.2`).
-- CurseForge display name = the file name; release type `release`; tags: every Minecraft release
+- CurseForge display name = the file name; release type `release` (`--release-type alpha|beta` when the user asks for a pre-release); tags: every Minecraft release
   version the jar declares, `Fabric`, `Client`.
 - Modrinth: name `Fishing Rod Fix <mod_version>`, version number `<mc-label>-v<mod_version>`,
   loader `fabric`, `release`, game versions = every release the jar declares.
