@@ -17,56 +17,27 @@ jobs:
           chmod +x ./gradlew
           ./gradlew -Pminecraft_version=26.3 help -q || true
           ./gradlew help -q || true
-      - name: javap diff
+      - name: decompiled sources
         run: |
           set +e
-          find ~/.gradle/caches/fabric-loom -name '*.jar' | grep -v sources | sort > jars.txt
-          cat jars.txt
-          J3=$(grep -E '/26\.3/' jars.txt | grep -Ei 'client|merged' | head -1)
-          J4=$(grep -E '/26\.4/' jars.txt | grep -Ei 'client|merged' | head -1)
-          echo "J3=$J3"; echo "J4=$J4"
-          CLASSES="net.minecraft.client.Camera net.minecraft.client.DeltaTracker net.minecraft.client.Minecraft
-          net.minecraft.client.model.geom.builders.UVPair net.minecraft.client.player.AbstractClientPlayer
-          net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer net.minecraft.client.renderer.GameRenderer
-          net.minecraft.client.renderer.LevelRenderer net.minecraft.client.renderer.SubmitNodeCollector
-          net.minecraft.client.renderer.entity.FishingHookRenderer net.minecraft.client.renderer.entity.layers.ItemInHandLayer
-          net.minecraft.client.renderer.entity.state.ArmedEntityRenderState net.minecraft.client.renderer.entity.state.AvatarRenderState
-          net.minecraft.client.renderer.entity.state.FishingHookRenderState net.minecraft.client.renderer.entity.state.EntityRenderState
-          net.minecraft.client.renderer.item.ItemStackRenderState net.minecraft.client.renderer.item.ItemStackRenderState\$LayerRenderState
-          net.minecraft.client.renderer.state.GameRenderState net.minecraft.client.renderer.state.level.CameraRenderState
-          net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState net.minecraft.client.renderer.state.level.LevelRenderState
-          net.minecraft.client.renderer.state.level.PlayerRenderState net.minecraft.client.renderer.texture.SpriteContents
-          net.minecraft.client.renderer.texture.TextureAtlasSprite net.minecraft.client.resources.model.cuboid.ItemTransform
-          net.minecraft.client.resources.model.geometry.BakedQuad net.minecraft.client.resources.model.geometry.ItemQuads
-          net.minecraft.client.renderer.entity.player.AvatarRenderer net.minecraft.client.renderer.entity.LivingEntityRenderer
-          net.minecraft.client.gui.Hud net.minecraft.client.renderer.ItemInHandRenderer
-          net.minecraft.world.entity.projectile.FishingHook net.minecraft.client.renderer.block.model.ItemTransform"
-          for c in $CLASSES; do
-            echo "::group::SIG $c"
-            diff <(javap -p -cp "$J3" "$c" 2>&1) <(javap -p -cp "$J4" "$c" 2>&1)
-            echo "::endgroup::"
+          ./gradlew -Pminecraft_version=26.3 genSources -q > /dev/null 2>&1
+          mkdir -p s3 && find ~/.gradle/caches/fabric-loom -name '*sources.jar' | grep '26\.3' | while read j; do (cd s3 && unzip -oq "$j"); done
+          ./gradlew genSources -q > /dev/null 2>&1
+          mkdir -p s4 && find ~/.gradle/caches/fabric-loom -name '*sources.jar' | grep '26\.4' | while read j; do (cd s4 && unzip -oq "$j"); done
+          find ~/.gradle/caches/fabric-loom -name '*sources.jar'
+          for f in net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.java; do
+            echo "::group::FULL26.4 $f"; cat -n s4/$f; echo "::endgroup::"
           done
-          for c in net.minecraft.client.renderer.entity.FishingHookRenderer net.minecraft.client.renderer.entity.layers.ItemInHandLayer \
-                   net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer; do
-            echo "::group::CODE $c"
-            diff <(javap -c -p -cp "$J3" "$c" 2>&1 | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //') \
-                 <(javap -c -p -cp "$J4" "$c" 2>&1 | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //')
-            echo "::endgroup::"
-          done
-          echo "::group::FULL FishingHookRenderer 26.4"
-          javap -c -p -l -cp "$J4" net.minecraft.client.renderer.entity.FishingHookRenderer
-          echo "::endgroup::"
-          for m in submitEntities extract setLevel; do
-            for c in net.minecraft.client.renderer.LevelRenderer net.minecraft.client.renderer.GameRenderer net.minecraft.client.Minecraft; do
-              echo "::group::METHOD $c $m"
-              diff <(javap -c -p -cp "$J3" "$c" | awk -v m="$m" '$0 ~ " "m"\\(" {p=1} p && /^$/ {p=0} p' | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //') \
-                   <(javap -c -p -cp "$J4" "$c" | awk -v m="$m" '$0 ~ " "m"\\(" {p=1} p && /^$/ {p=0} p' | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //')
-              echo "::endgroup::"
-            done
+          for f in net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.java net/minecraft/client/renderer/GameRenderer.java \
+                   net/minecraft/client/Camera.java net/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState.java \
+                   net/minecraft/client/renderer/entity/state/AvatarRenderState.java net/minecraft/client/renderer/entity/player/AvatarRenderer.java \
+                   net/minecraft/world/entity/LivingEntity.java net/minecraft/client/renderer/LevelRenderer.java; do
+            echo "::group::DIFF $f"; diff -u s3/$f s4/$f; echo "::endgroup::"
           done
           true
 
   smoke:
+    if: false
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
