@@ -458,7 +458,7 @@ public final class ThirdPersonLineOrigin {
         if (owner.getVehicle() instanceof LivingEntity riding) {
             float headRot = Mth.rotLerp(partialTicks, owner.yHeadRotO, owner.yHeadRot);
             float bodyRot = Mth.rotLerp(partialTicks, riding.yBodyRotO, riding.yBodyRot);
-            float headDiff = Mth.clamp(Mth.wrapDegrees(headRot - bodyRot), -RIDER_MAX_HEAD_DIFF, RIDER_MAX_HEAD_DIFF);
+            float headDiff = Math.clamp(Mth.wrapDegrees(headRot - bodyRot), -RIDER_MAX_HEAD_DIFF, RIDER_MAX_HEAD_DIFF);
             bodyRot = headRot - headDiff;
             if (Math.abs(headDiff) > RIDER_TURN_THRESHOLD) {
                 bodyRot += headDiff * RIDER_TURN_FACTOR;
