@@ -25,7 +25,7 @@ final class FirstPersonRod {
     // for the left) and ITEM_HEIGHT_SCALE (the equip dip, times inverseArmHeight).
     private static final Vector3fc ITEM_POS          = new Vector3f(0.56f, -0.52f, -0.72f);
     private static final float     ITEM_HEIGHT_SCALE = -0.6f;
-    // FirstPersonHandsAndItemsRenderer.swingArm / applyItemArmAttackTransform:
+    // FirstPersonHandsAndItemsRenderer.swingArmWithItem / applyItemArmAttackTransform:
     // ITEM_SWING_X/Y/Z_POS_SCALE, ITEM_PRESWING_ROT_Y, ITEM_SWING_X/Y/Z_ROT_AMOUNT.
     private static final Vector3fc ITEM_SWING_POS_SCALE    = new Vector3f(-0.4f, 0.2f, -0.2f);
     private static final float     ITEM_PRESWING_ROT_Y     = 45f;
@@ -81,7 +81,7 @@ final class FirstPersonRod {
         return armPose(arm, swing, inverseArmHeight).transformPosition(itemAnchor, new Vector3f());
     }
 
-    /** The arm's pose stack before the item transform: applyItemArmTransform, then swingArm. */
+    /** The arm's pose stack before the item transform: applyItemArmTransform, then swingArmWithItem. */
     private static Matrix4f armPose(HumanoidArm arm, float swing, float inverseArmHeight) {
         float invert = arm == HumanoidArm.RIGHT ? 1f : -1f;
         Matrix4f pose = new Matrix4f().translation(invert * ITEM_POS.x(), ITEM_POS.y() + inverseArmHeight * ITEM_HEIGHT_SCALE, ITEM_POS.z());

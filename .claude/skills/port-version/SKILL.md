@@ -1320,3 +1320,27 @@ the same float LVT — all checked with javap on 1.20.4, 2026-09-23).
 `fabric_version=0.97.0+1.20.4`; the v0.6 port dropped it — see Step 1).
 The published `1.20–1.20.4` v0.5 jar covers that whole range via `depends.minecraft`; the branch itself
 now builds 1.20–1.20.1 (see above).
+
+**26.3 → 26.4 (observed 2026-12-08, automated port, from the decompiled 26.3/26.4 sources diffed in CI):**
+coordinates `minecraft_version=26.4`, `loader_version=0.20.1`, `loom_version=1.19-SNAPSHOT`, Gradle
+9.8.0, Java 25. `FishingHookRenderer`, `ItemInHandLayer`, every render state the fix reads
+(`FishingHookRenderState`, `ArmedEntityRenderState`, `AvatarRenderState`, `ItemStackRenderState` and
+`$LayerRenderState`, `FirstPersonHandsAndItemsRenderState`, `CameraRenderState`, `GameRenderState`),
+`SpriteContents`, `BakedQuad`, `ItemQuads`, `ItemTransform` and `SubmitNodeCollector` are unchanged
+(javap `-c` identical for the two renderers; `-p` identical for the rest), and so are
+`LevelRenderer.submitEntities`, `Camera.alignWithEntity`/`eyeHeight*` and `GameRenderer.bobHurt`/`bobView`.
+Deltas: `Mth.clamp` removed (use `Math.clamp`); `FirstPersonHandsAndItemsRenderer.swingArm` →
+`swingArmWithItem`, reached for the idle/default item branch through the new
+`applyItemSwingAnimation(hand, attack, poseStack, currentSwing, invert, arm)` (same WHACK/STAB/NONE
+switch, same constants), the `render*` hand/map methods → `submit*`; `AvatarRenderer.renderRightHand`/
+`renderLeftHand` → `submit*`; `UVPair` packs V high, U low (`unpackU`/`unpackV` still pair with
+`BakedQuad`'s packing, no change for readers); `Camera.getFluidInCamera` → private `calculateFogType`,
+cached in `getFogType`; `GameRenderer.extractOptions` → `Options.extractRenderState`.
+
+**No local network (cloud runs):** when the shell can't reach Mojang/Fabric, a temporary workflow on the
+port branch can stand in for Steps 4 and 7: `./gradlew -Pminecraft_version=<base> genSources` then
+`./gradlew genSources`, unzip both `minecraftMaven/**/minecraft-{clientonly,common}-deobf/<ver>/*-sources.jar`
+and `diff -u` the classes the fix touches into the job log (read with `gh api …/actions/jobs/<id>/logs`);
+and `xvfb-run ./gradlew runClient` with Mesa (`libgl1-mesa-dri mesa-vulkan-drivers`; 26.4 picks Vulkan on
+llvmpipe) and `JAVA_TOOL_OPTIONS=-Dmixin.debug.countInjections=true`, polling `run/logs/debug.log` for
+Step 7's markers, is a working headless smoke test. Remove the workflow before release.
