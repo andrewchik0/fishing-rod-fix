@@ -1333,8 +1333,8 @@ Deltas: `Mth.clamp` removed (use `Math.clamp`); `FirstPersonHandsAndItemsRendere
 `swingArmWithItem`, reached for the idle/default item branch through the new
 `applyItemSwingAnimation(hand, attack, poseStack, currentSwing, invert, arm)` (same WHACK/STAB/NONE
 switch, same constants), the `render*` hand/map methods → `submit*`; `AvatarRenderer.renderRightHand`/
-`renderLeftHand` → `submit*`; `UVPair` packs V high, U low (`unpackU`/`unpackV` still pair with
-`BakedQuad`'s packing, no change for readers); `Camera.getFluidInCamera` → private `calculateFogType`,
+`renderLeftHand` → `submit*`; `UVPair` packs V high, U low per the NeoForge 26.4 primer (only the method order
+changed in javap; readers going through `unpackU`/`unpackV` are unaffected); `Camera.getFluidInCamera` → private `calculateFogType`,
 cached in `getFogType`; `GameRenderer.extractOptions` → `Options.extractRenderState`.
 
 **No local network (cloud runs):** when the shell can't reach Mojang/Fabric, a temporary workflow on the
