@@ -1,0 +1,103 @@
+# TEMPORARY (automated 26.4 port): dumps the API diff 26.3 -> 26.4 for the classes the mod
+# touches and smoke-tests the client headless (Xvfb + Mesa). Remove before release.
+name: port-check
+on: [push]
+
+jobs:
+  dump:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: 'microsoft'
+      - name: set up both Minecraft versions
+        run: |
+          chmod +x ./gradlew
+          ./gradlew -Pminecraft_version=26.3 help -q || true
+          ./gradlew help -q || true
+      - name: javap diff
+        run: |
+          set +e
+          find ~/.gradle/caches/fabric-loom -name '*.jar' | grep -v sources | sort > jars.txt
+          cat jars.txt
+          J3=$(grep -E '/26\.3/' jars.txt | grep -Ei 'client|merged' | head -1)
+          J4=$(grep -E '/26\.4/' jars.txt | grep -Ei 'client|merged' | head -1)
+          echo "J3=$J3"; echo "J4=$J4"
+          CLASSES="net.minecraft.client.Camera net.minecraft.client.DeltaTracker net.minecraft.client.Minecraft
+          net.minecraft.client.model.geom.builders.UVPair net.minecraft.client.player.AbstractClientPlayer
+          net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer net.minecraft.client.renderer.GameRenderer
+          net.minecraft.client.renderer.LevelRenderer net.minecraft.client.renderer.SubmitNodeCollector
+          net.minecraft.client.renderer.entity.FishingHookRenderer net.minecraft.client.renderer.entity.layers.ItemInHandLayer
+          net.minecraft.client.renderer.entity.state.ArmedEntityRenderState net.minecraft.client.renderer.entity.state.AvatarRenderState
+          net.minecraft.client.renderer.entity.state.FishingHookRenderState net.minecraft.client.renderer.entity.state.EntityRenderState
+          net.minecraft.client.renderer.item.ItemStackRenderState net.minecraft.client.renderer.item.ItemStackRenderState\$LayerRenderState
+          net.minecraft.client.renderer.state.GameRenderState net.minecraft.client.renderer.state.level.CameraRenderState
+          net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState net.minecraft.client.renderer.state.level.LevelRenderState
+          net.minecraft.client.renderer.state.level.PlayerRenderState net.minecraft.client.renderer.texture.SpriteContents
+          net.minecraft.client.renderer.texture.TextureAtlasSprite net.minecraft.client.resources.model.cuboid.ItemTransform
+          net.minecraft.client.resources.model.geometry.BakedQuad net.minecraft.client.resources.model.geometry.ItemQuads
+          net.minecraft.client.renderer.entity.player.AvatarRenderer net.minecraft.client.renderer.entity.LivingEntityRenderer
+          net.minecraft.client.gui.Hud net.minecraft.client.renderer.ItemInHandRenderer
+          net.minecraft.world.entity.projectile.FishingHook net.minecraft.client.renderer.block.model.ItemTransform"
+          for c in $CLASSES; do
+            echo "::group::SIG $c"
+            diff <(javap -p -cp "$J3" "$c" 2>&1) <(javap -p -cp "$J4" "$c" 2>&1)
+            echo "::endgroup::"
+          done
+          for c in net.minecraft.client.renderer.entity.FishingHookRenderer net.minecraft.client.renderer.entity.layers.ItemInHandLayer \
+                   net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer; do
+            echo "::group::CODE $c"
+            diff <(javap -c -p -cp "$J3" "$c" 2>&1 | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //') \
+                 <(javap -c -p -cp "$J4" "$c" 2>&1 | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //')
+            echo "::endgroup::"
+          done
+          echo "::group::FULL FishingHookRenderer 26.4"
+          javap -c -p -l -cp "$J4" net.minecraft.client.renderer.entity.FishingHookRenderer
+          echo "::endgroup::"
+          for m in submitEntities extract setLevel; do
+            for c in net.minecraft.client.renderer.LevelRenderer net.minecraft.client.renderer.GameRenderer net.minecraft.client.Minecraft; do
+              echo "::group::METHOD $c $m"
+              diff <(javap -c -p -cp "$J3" "$c" | awk -v m="$m" '$0 ~ " "m"\\(" {p=1} p && /^$/ {p=0} p' | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //') \
+                   <(javap -c -p -cp "$J4" "$c" | awk -v m="$m" '$0 ~ " "m"\\(" {p=1} p && /^$/ {p=0} p' | sed -E 's/#[0-9]+//g; s/^ +[0-9]+: //')
+              echo "::endgroup::"
+            done
+          done
+          true
+
+  smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: 'microsoft'
+      - name: install xvfb + mesa
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri mesa-vulkan-drivers libvulkan1
+      - name: runClient headless
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clientClasses -q
+          mkdir -p run
+          echo 'onboardAccessibility:false' > run/options.txt
+          export JAVA_TOOL_OPTIONS="-Dmixin.debug.countInjections=true"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          (xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient > client.log 2>&1 &)
+          ok=0
+          for i in $(seq 1 120); do
+            sleep 10
+            if grep -qE 'Mixin apply.*failed|InvalidInjectionException|Injection validation failed|MixinApplyError|MixinTransformerError|A mod crashed on startup|Failed to start|Critical injection failure' client.log run/logs/debug.log 2>/dev/null; then echo FAIL; break; fi
+            if [ -f run/logs/debug.log ]; then
+              n=$(grep -c 'Mixing .* from fishingrodfix.client.mixins.json' run/logs/debug.log)
+              if [ "$n" -ge 15 ]; then sleep 20; ok=1; echo "PASS: $n mixing lines"; break; fi
+            fi
+            if ! pgrep -f 'net.fabricmc.devlaunchinjector|KnotClient|fabric.dli' >/dev/null && [ $i -gt 12 ]; then echo "client exited"; break; fi
+          done
+          echo "::group::fishingrodfix lines"; grep -iE 'fishingrodfix|Preparing fishingrodfix' run/logs/debug.log client.log 2>/dev/null | head -80; echo "::endgroup::"
+          echo "::group::errors"; grep -nE 'ERROR|Exception|Caused by|failed' client.log | grep -v 401 | head -150; echo "::endgroup::"
+          echo "::group::client.log tail"; tail -150 client.log; echo "::endgroup::"
+          pkill -f runClient || true; pkill -f java || true
+          [ $ok = 1 ]
