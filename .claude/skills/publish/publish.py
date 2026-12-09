@@ -31,6 +31,7 @@ MR_PROJECT_ID = "x9ISUf1U"
 CF_API = "https://minecraft.curseforge.com/api"
 CF_SITE_API = "https://www.curseforge.com/api/v1"
 MR_API = "https://api.modrinth.com/v2"
+CF_RELEASE_TYPE_NAMES = {1: "release", 2: "beta", 3: "alpha"}
 USER_AGENT = "andrewchik0/fishing-rod-fix publish-skill (github.com/andrewchik0/fishing-rod-fix)"
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -158,13 +159,17 @@ def cmd_published(_):
     print("Modrinth (newest first):")
     for v in mr:
         files = ", ".join(f["filename"] for f in v["files"])
-        print(f"  {v['date_published'][:10]}  {v['version_number']:<22} {','.join(v['game_versions'])}  [{files}]")
-    print("CurseForge (newest first):")
+        print(f"  {v['date_published'][:10]}  {v['version_number']:<22} {v['version_type']:<7} "
+              f"{','.join(v['game_versions'])}  [{files}]")
+    print("CurseForge (newest first; files still in moderation are not listed):")
     try:
-        _, cf = request("GET", f"{CF_SITE_API}/mods/{CF_PROJECT_ID}/files?pageIndex=0&pageSize=50")
+        # Without removeAlphas=false the site API leaves out alpha and beta files.
+        _, cf = request("GET", f"{CF_SITE_API}/mods/{CF_PROJECT_ID}/files"
+                               "?pageIndex=0&pageSize=50&removeAlphas=false")
         for f in cf["data"]:
             gv = ",".join(x for x in f["gameVersions"] if x not in ("Client", "Server", "Fabric"))
-            print(f"  {f['dateCreated'][:10]}  {f['fileName']:<40} {gv}  (id {f['id']})")
+            rt = CF_RELEASE_TYPE_NAMES.get(f.get("releaseType"), "?")
+            print(f"  {f['dateCreated'][:10]}  {f['fileName']:<40} {rt:<7} {gv}  (id {f['id']})")
     except SystemExit as e:
         print(f"  (the CurseForge site API refused: {e}; check the files page by hand)")
 
