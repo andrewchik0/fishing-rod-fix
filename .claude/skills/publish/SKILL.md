@@ -82,9 +82,15 @@ Conventions already used on both platforms (keep them):
 
 ## Step 2 — Changelog: dig it out, show it, stop
 
-**Baseline.** The previous release is the newest published mod version (step 1). On a branch, its
-last commit is the newest commit dated before that publish date whose `gradle.properties` still
-has the old `mod_version`; if the branch has a tag for it (`<mc-label>-v<version>`), use the tag.
+**Baseline.** Per branch: the last file published for that branch's own Minecraft line (step 1),
+whatever its release type — an alpha or beta counts as published. Its `mod_version` may equal the
+current one (a jar republished to add a Minecraft version). Only when nothing is published for the
+line yet, take the newest file published for the nearest older line. The baseline commit is the
+last commit that was in that file: the tag `<mc-label>-v<version>` if there is one, else the
+newest commit on the branch dated before the file's publish date.
+The changelog holds only what `<baseline>..<branch>` changed. Never carry lines over from earlier
+changelogs, not from another branch's alpha or beta and not because this is the first stable file
+of a version: if the diff only adds a Minecraft version, the changelog is that one line.
 The changes are `<baseline>..<branch>`: read the commit messages **and** the diffs of `src/`,
 `fabric.mod.json`, `README.md` (the user-facing list of fixed bugs) and the Known limitations in
 `CLAUDE.md`. Commit messages alone miss things and name internals; the code is the source of truth
@@ -107,11 +113,16 @@ docs and skill edits, review rounds, commit hashes, Mojira ids (unless the user 
 If a fact needs an internal word to be said, say the visible effect instead; if there is no
 visible effect, drop it. No marketing, no adjectives, no "improved stability".
 
-**Per jar.** One shared list for the release, plus a line for what differs per jar: a changed
-Minecraft range (a version added, or one that no longer gets this release and stays on the
-previous one), a fix that exists only on some versions.
+**Per jar.** Each jar's list comes from its own baseline. Lines that hold for every jar are shared;
+the rest go only to the jars they're true for: a changed Minecraft range (a version added, or one
+that no longer gets this release and stays on the previous one), a fix that exists only on some
+versions.
 
-**Show it and stop.** Present to the user: the release (mod version), the table of jars (branch →
+**Check before showing.** Every line must point at a change inside that jar's
+`<baseline>..<branch>` diff. A line that can't is dropped.
+
+**Show it and stop.** Present to the user: the release (mod version), the baseline each changelog
+was compared with (published file and commit), the table of jars (branch →
 file → Minecraft versions → pushed / jar fresh), and the changelog text exactly as it will be
 published, per jar where it differs. Also list anything you left out on purpose and weren't sure
 about, in one line each, so the user can pull it back in. **Do not continue until the user
